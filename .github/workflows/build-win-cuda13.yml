@@ -1,4 +1,4 @@
-name: Build Windows CUDA 13.0 (sm_120)
+name: Build Windows CUDA 13.5 (sm_120)
 
 on:
   push:
@@ -12,13 +12,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install CUDA 13.0.2
+      - name: Install CUDA 13.5.0
         shell: pwsh
         run: |
-          $url = "https://developer.download.nvidia.com/compute/cuda/13.0.2/network_installers/cuda_13.0.2_windows_network.exe"
+          $url = "https://developer.download.nvidia.com/compute/cuda/13.5.0/network_installers/cuda_13.5.0_windows_network.exe"
           Invoke-WebRequest -Uri $url -OutFile cuda_setup.exe
-          Start-Process -FilePath ".\cuda_setup.exe" -ArgumentList "-s nvcc_13.0 cudart_13.0 cublas_dev_13.0 curand_dev_13.0 visual_studio_integration_13.0" -Wait
-          $cudaPath = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0"
+          Start-Process -FilePath ".\cuda_setup.exe" -ArgumentList "-s nvcc_13.5 cudart_13.5 cublas_dev_13.5 curand_dev_13.5 visual_studio_integration_13.5" -Wait
+          $cudaPath = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.5"
           "CUDA_PATH=$cudaPath" | Out-File -FilePath $env:GITHUB_ENV -Append
           "$cudaPath\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
@@ -42,5 +42,5 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: strata-q4-lite-win-cuda13-sm120
+          name: strata-q4-lite-win-cuda135-sm120
           path: dist/
