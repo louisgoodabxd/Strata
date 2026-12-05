@@ -1,7 +1,8 @@
 name: Build Windows CUDA 13.0 (sm_120)
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [test-pr-8038-8028]
 
 jobs:
   build:
