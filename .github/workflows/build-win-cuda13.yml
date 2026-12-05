@@ -6,37 +6,63 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
 
-      - name: Install CUDA Toolkit
+      - name: Setup MSVC x64
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Install CUDA Toolkit and Ninja
         shell: pwsh
         run: |
-          choco install cuda --no-progress -y
+          choco install cuda ninja --no-progress -y
           $cudaDir = Get-ChildItem "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA" -Directory | Sort-Object Name -Descending | Select-Object -First 1
           Write-Host "Using CUDA: $($cudaDir.FullName)"
           "CUDA_PATH=$($cudaDir.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
           "$($cudaDir.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
-      - name: Configure
+      - name: Configure and Build strata (q4_lite)
+        shell: pwsh
         run: |
-          cmake -S engine -B build-win-cuda -G "Visual Studio 17 2022" -A x64 `
-            -DSTRATA_CUDA=ON `
-            -DCMAKE_CUDA_ARCHITECTURES="120-real" `
-            -DSTRATA_EXPERIMENTAL_SM60=OFF
+          $cu = $env:CUDA_PATH -replace '\\', '/'
+          cmake -G Ninja -S engine -B build-engine `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DSTRATA_ENABLE_CUDA=ON `
+            -DSTRATA_BUILD_TESTS=OFF `
+            -DSTRATA_NATIVE_EXPERTS=ON `
+            -DSTRATA_PORTABLE=ON `
+            -DSTRATA_BUILD_HY4_FLASH=ON `
+            -DSTRATA_GEOMETRY=q4_lite `
+            -DSTRATA_KEEP_SYMBOLS=OFF `
+            -DCMAKE_CUDA_ARCHITECTURES="120-real;120-virtual" `
+            -DCMAKE_CUDA_COMPILER="$cu/bin/nvcc.exe" `
+            -DCUDAToolkit_ROOT="$cu"
+          cmake --build build-engine -j 4 --target strata
 
-      - name: Build strata-q4-lite
-        run: cmake --build build-win-cuda --config Release --target strata-q4-lite -j 4
+      - name: Configure and Build strata-q4-lite
+        shell: pwsh
+        run: |
+          $cu = $env:CUDA_PATH -replace '\\', '/'
+          cmake -G Ninja -S engine/src/q4lite -B build-q4lite `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DQ4LITE_CUDA_ARCH=120 `
+            -DQ4LITE_VENDORED_ZSTD=ON `
+            -DCMAKE_CUDA_COMPILER="$cu/bin/nvcc.exe"
+          cmake --build build-q4lite -j 4 --target strata-q4-lite
 
       - name: Collect binaries
+        shell: pwsh
         run: |
-          mkdir dist
-          Copy-Item build-win-cuda\Release\strata-q4-lite.exe dist\ -ErrorAction SilentlyContinue
-          Copy-Item build-win-cuda\bin\Release\strata-q4-lite.exe dist\ -ErrorAction SilentlyContinue
-          Get-ChildItem -Recurse build-win-cuda -Filter "*.dll" | Copy-Item -Destination dist\ -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item build-engine\strata.exe dist\
+          Copy-Item build-q4lite\strata-q4-lite.exe dist\
+          Get-ChildItem "$env:CUDA_PATH\bin" -Filter "cudart64_*.dll" | Copy-Item -Destination dist\
+          Get-ChildItem "$env:CUDA_PATH\bin" -Filter "cublas64_*.dll" | Copy-Item -Destination dist\
+          Get-ChildItem "$env:CUDA_PATH\bin" -Filter "cublasLt64_*.dll" | Copy-Item -Destination dist\
+          Get-ChildItem "$env:CUDA_PATH\bin" -Filter "curand64_*.dll" | Copy-Item -Destination dist\
           Get-ChildItem dist
 
       - uses: actions/upload-artifact@v4
