@@ -1,0 +1,40 @@
+name: Build Windows CUDA 13.0 (sm_120)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install CUDA 13.0
+        uses: Jimver/cuda-toolkit@v0.2.21
+        with:
+          cuda: '13.0.0'
+
+      - name: Configure
+        run: |
+          cmake -S engine -B build-win-cuda13 -G "Visual Studio 17 2022" -A x64 `
+            -DSTRATA_CUDA=ON `
+            -DCMAKE_CUDA_ARCHITECTURES="120-real" `
+            -DSTRATA_EXPERIMENTAL_SM60=OFF
+
+      - name: Build strata-q4-lite
+        run: cmake --build build-win-cuda13 --config Release --target strata-q4-lite -j 4
+
+      - name: Collect binaries
+        run: |
+          mkdir dist
+          Copy-Item build-win-cuda13\Release\strata-q4-lite.exe dist\ -ErrorAction SilentlyContinue
+          Copy-Item build-win-cuda13\bin\Release\strata-q4-lite.exe dist\ -ErrorAction SilentlyContinue
+          Get-ChildItem -Recurse build-win-cuda13 -Filter "*.dll" | Copy-Item -Destination dist\ -ErrorAction SilentlyContinue
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strata-q4-lite-win-cuda13-sm120
+          path: dist/
