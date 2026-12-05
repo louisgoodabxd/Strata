@@ -1,4 +1,4 @@
-name: Build Windows CUDA (sm_120)
+name: Build Windows CUDA 13.5 (sm_120)
 
 on:
   push:
@@ -23,6 +23,7 @@ jobs:
           Write-Host "Using CUDA: $($cudaDir.FullName)"
           "CUDA_PATH=$($cudaDir.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
           "$($cudaDir.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          "$($cudaDir.FullName)\bin\x64" | Out-File -FilePath $env:GITHUB_PATH -Append
 
       - name: Configure and Build strata (q4_lite)
         shell: pwsh
@@ -34,12 +35,14 @@ jobs:
             -DSTRATA_BUILD_TESTS=OFF `
             -DSTRATA_NATIVE_EXPERTS=ON `
             -DSTRATA_PORTABLE=ON `
-            -DSTRATA_BUILD_HY4_FLASH=ON `
+            -DSTRATA_BUILD_HY4_FLASH=OFF `
             -DSTRATA_GEOMETRY=q4_lite `
             -DSTRATA_KEEP_SYMBOLS=OFF `
             -DCMAKE_CUDA_ARCHITECTURES="120-real;120-virtual" `
             -DCMAKE_CUDA_COMPILER="$cu/bin/nvcc.exe" `
-            -DCUDAToolkit_ROOT="$cu"
+            -DCUDAToolkit_ROOT="$cu" `
+            -DCMAKE_CXX_FLAGS="/Zc:preprocessor" `
+            -DCMAKE_CUDA_FLAGS="-Xcompiler=/Zc:preprocessor"
           cmake --build build-engine -j 4 --target strata
 
       - name: Configure and Build strata-q4-lite
@@ -50,7 +53,9 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release `
             -DQ4LITE_CUDA_ARCH=120 `
             -DQ4LITE_VENDORED_ZSTD=ON `
-            -DCMAKE_CUDA_COMPILER="$cu/bin/nvcc.exe"
+            -DCMAKE_CUDA_COMPILER="$cu/bin/nvcc.exe" `
+            -DCMAKE_CXX_FLAGS="/Zc:preprocessor" `
+            -DCMAKE_CUDA_FLAGS="-Xcompiler=/Zc:preprocessor"
           cmake --build build-q4lite -j 4 --target strata-q4-lite
 
       - name: Collect binaries
@@ -59,13 +64,13 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item build-engine\strata.exe dist\
           Copy-Item build-q4lite\strata-q4-lite.exe dist\
-          Get-ChildItem "$env:CUDA_PATH\bin" -Filter "cudart64_*.dll" | Copy-Item -Destination dist\
-          Get-ChildItem "$env:CUDA_PATH\bin" -Filter "cublas64_*.dll" | Copy-Item -Destination dist\
-          Get-ChildItem "$env:CUDA_PATH\bin" -Filter "cublasLt64_*.dll" | Copy-Item -Destination dist\
-          Get-ChildItem "$env:CUDA_PATH\bin" -Filter "curand64_*.dll" | Copy-Item -Destination dist\
+          Get-ChildItem "$env:CUDA_PATH\bin" -Recurse -Filter "cudart64_*.dll" | Copy-Item -Destination dist\
+          Get-ChildItem "$env:CUDA_PATH\bin" -Recurse -Filter "cublas64_*.dll" | Copy-Item -Destination dist\
+          Get-ChildItem "$env:CUDA_PATH\bin" -Recurse -Filter "cublasLt64_*.dll" | Copy-Item -Destination dist\
+          Get-ChildItem "$env:CUDA_PATH\bin" -Recurse -Filter "curand64_*.dll" | Copy-Item -Destination dist\
           Get-ChildItem dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: strata-q4-lite-win-cuda-sm120
+          name: strata-q4-lite-win-cuda135-sm120
           path: dist/
