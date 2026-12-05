@@ -1,4 +1,4 @@
-name: Build Windows CUDA 13.5 (sm_120)
+name: Build Windows CUDA (sm_120)
 
 on:
   push:
@@ -12,35 +12,34 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install CUDA 13.5.0
+      - name: Install CUDA Toolkit
         shell: pwsh
         run: |
-          $url = "https://developer.download.nvidia.com/compute/cuda/13.5.0/network_installers/cuda_13.5.0_windows_network.exe"
-          Invoke-WebRequest -Uri $url -OutFile cuda_setup.exe
-          Start-Process -FilePath ".\cuda_setup.exe" -ArgumentList "-s nvcc_13.5 cudart_13.5 cublas_dev_13.5 curand_dev_13.5 visual_studio_integration_13.5" -Wait
-          $cudaPath = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.5"
-          "CUDA_PATH=$cudaPath" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "$cudaPath\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+          choco install cuda --no-progress -y
+          $cudaDir = Get-ChildItem "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA" -Directory | Sort-Object Name -Descending | Select-Object -First 1
+          Write-Host "Using CUDA: $($cudaDir.FullName)"
+          "CUDA_PATH=$($cudaDir.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$($cudaDir.FullName)\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
       - name: Configure
         run: |
-          cmake -S engine -B build-win-cuda13 -G "Visual Studio 17 2022" -A x64 `
+          cmake -S engine -B build-win-cuda -G "Visual Studio 17 2022" -A x64 `
             -DSTRATA_CUDA=ON `
             -DCMAKE_CUDA_ARCHITECTURES="120-real" `
             -DSTRATA_EXPERIMENTAL_SM60=OFF
 
       - name: Build strata-q4-lite
-        run: cmake --build build-win-cuda13 --config Release --target strata-q4-lite -j 4
+        run: cmake --build build-win-cuda --config Release --target strata-q4-lite -j 4
 
       - name: Collect binaries
         run: |
           mkdir dist
-          Copy-Item build-win-cuda13\Release\strata-q4-lite.exe dist\ -ErrorAction SilentlyContinue
-          Copy-Item build-win-cuda13\bin\Release\strata-q4-lite.exe dist\ -ErrorAction SilentlyContinue
-          Get-ChildItem -Recurse build-win-cuda13 -Filter "*.dll" | Copy-Item -Destination dist\ -ErrorAction SilentlyContinue
+          Copy-Item build-win-cuda\Release\strata-q4-lite.exe dist\ -ErrorAction SilentlyContinue
+          Copy-Item build-win-cuda\bin\Release\strata-q4-lite.exe dist\ -ErrorAction SilentlyContinue
+          Get-ChildItem -Recurse build-win-cuda -Filter "*.dll" | Copy-Item -Destination dist\ -ErrorAction SilentlyContinue
           Get-ChildItem dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: strata-q4-lite-win-cuda135-sm120
+          name: strata-q4-lite-win-cuda-sm120
           path: dist/
