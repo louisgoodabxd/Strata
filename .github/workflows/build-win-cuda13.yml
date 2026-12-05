@@ -12,10 +12,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install CUDA 13.0
-        uses: Jimver/cuda-toolkit@v0.2.21
-        with:
-          cuda: '13.0.0'
+      - name: Install CUDA 13.0.2
+        shell: pwsh
+        run: |
+          $url = "https://developer.download.nvidia.com/compute/cuda/13.0.2/network_installers/cuda_13.0.2_windows_network.exe"
+          Invoke-WebRequest -Uri $url -OutFile cuda_setup.exe
+          Start-Process -FilePath ".\cuda_setup.exe" -ArgumentList "-s nvcc_13.0 cudart_13.0 cublas_dev_13.0 curand_dev_13.0 visual_studio_integration_13.0" -Wait
+          $cudaPath = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.0"
+          "CUDA_PATH=$cudaPath" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$cudaPath\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
       - name: Configure
         run: |
